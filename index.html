@@ -414,20 +414,38 @@
       cursor: pointer;
     }
 
+    .quick-add-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-light);
+      border: 1px solid rgba(0, 122, 255, 0.16);
+      padding: 5px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .quick-add-btn:active {
+      transform: scale(0.95);
+      background: #d6e8ff;
+    }
+
     /* Quick Category Pills */
     .quick-categories {
       display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      scrollbar-width: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
     }
-    .quick-categories::-webkit-scrollbar { display: none; }
 
     .cat-pill {
       background: #ffffff;
       border: 1px solid var(--card-border);
-      padding: 10px 14px;
+      padding: 8px 12px;
       border-radius: 30px;
       font-size: 13px;
       font-weight: 600;
@@ -1152,7 +1170,7 @@
     <!-- Quick Category Fast Actions -->
     <div class="section-title">
       <span>Quick Categories</span>
-      <span class="section-link" onclick="openAddTransaction('expense', 'Canteen / Meals 🍛')">+ Add</span>
+      <button type="button" class="quick-add-btn" onclick="openAddTransaction('expense', 'Canteen / Meals 🍛')">+ Add</button>
     </div>
     <div class="quick-categories">
       <div class="cat-pill" onclick="openAddTransaction('expense', 'Canteen / Meals 🍛')">🍛 Canteen / Meals</div>
