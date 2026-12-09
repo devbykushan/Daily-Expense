@@ -211,18 +211,18 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     }
 
-    /* PWA Install Banner */
+    /* PWA Install Banner (Compact Top Bar) */
     .install-banner {
       display: none;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
       background: linear-gradient(135deg, #007aff, #005ecb);
       color: #ffffff;
-      padding: 12px 16px;
-      border-radius: var(--radius-sm);
-      margin-bottom: 16px;
-      box-shadow: 0 6px 18px rgba(0, 122, 255, 0.25);
+      padding: 6px 10px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 3px 10px rgba(0, 122, 255, 0.2);
     }
 
     .install-banner.show {
@@ -230,19 +230,18 @@
     }
 
     .install-banner-text {
-      font-size: 13px;
-      line-height: 1.35;
-    }
-
-    .install-banner-text strong {
-      display: block;
-      font-size: 14px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .install-banner-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       flex-shrink: 0;
     }
 
@@ -250,9 +249,9 @@
       background: #ffffff;
       color: var(--primary);
       border: none;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 13px;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -261,10 +260,14 @@
       background: rgba(255, 255, 255, 0.2);
       color: #ffffff;
       border: none;
-      border-radius: 8px;
-      width: 28px;
-      height: 28px;
-      font-size: 14px;
+      border-radius: 6px;
+      width: 22px;
+      height: 22px;
+      font-size: 11px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
     }
 
@@ -1068,6 +1071,15 @@
   <!-- ================= VIEW 1: DASHBOARD (HOME) ================= -->
   <div id="view-dashboard" class="view active">
 
+    <!-- PWA Install Banner (Compact top bar, shown when installable) -->
+    <div id="installBanner" class="install-banner">
+      <div class="install-banner-text">📲 Install Expense Tracker App</div>
+      <div class="install-banner-actions">
+        <button class="btn-install-now" onclick="triggerPwaInstall()">Install</button>
+        <button class="btn-install-dismiss" onclick="dismissInstallBanner()" aria-label="Dismiss">✕</button>
+      </div>
+    </div>
+
     <!-- Top Header -->
     <div class="header">
       <div class="header-left">
@@ -1076,18 +1088,6 @@
       </div>
       <div class="header-actions">
         <button class="header-icon-btn" onclick="goToView('view-settings')" title="Settings & Backup">⚙️</button>
-      </div>
-    </div>
-
-    <!-- PWA Install Banner (Shown when installable) -->
-    <div id="installBanner" class="install-banner">
-      <div class="install-banner-text">
-        <strong>📲 Install Expense Tracker App</strong>
-        Add to home screen for offline access & fast tracking
-      </div>
-      <div class="install-banner-actions">
-        <button class="btn-install-now" onclick="triggerPwaInstall()">Install</button>
-        <button class="btn-install-dismiss" onclick="dismissInstallBanner()" aria-label="Dismiss">✕</button>
       </div>
     </div>
 
@@ -2272,8 +2272,8 @@
         localStorage.setItem('mm_google_client_id', cidInput.value.trim());
       }
       const clientId = getEffectiveGoogleClientId();
-      if (!clientId) {
-        alert('Google OAuth Client ID is not configured yet. Add your Google Cloud Client ID to connect.');
+      if (!clientId || !clientId.endsWith('.apps.googleusercontent.com')) {
+        alert('Please enter a valid Google OAuth Client ID (ending with .apps.googleusercontent.com) from Google Cloud Console.');
         return;
       }
 
