@@ -10,8 +10,17 @@ A lightweight, offline-first Progressive Web App (PWA) to track daily expenses, 
   - Safe daily limit vs average daily spending pace
   - Last 7 days spending bar chart
   - Category breakdown with an offline SVG donut chart and percentage bars (`This Month` / `Today` / `All Time`)
-- **Backup & Restore:** Export and restore full data as **JSON**, plus **CSV / Excel** export.
+- **Backup & Restore:** Export and restore full data as **JSON** or **CSV / Excel**, plus optional **1-Click Google Drive / Sheets Sync**.
 - **100% Offline & Installable PWA:** Includes `manifest.json`, `service-worker.js`, app icons, and an in-app install prompt. All data stays private in browser `localStorage`.
+
+## Optional: Enable 1-Click Google Drive / Sheets Sync for All Users
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create/select a project.
+2. Enable the **Google Sheets API** (under **APIs & Services → Library**).
+3. Configure **OAuth consent screen** (External) and create an **OAuth 2.0 Client ID** (Web application).
+4. Add your origins to **Authorized JavaScript origins**:
+   - `https://devbykushan.github.io`
+   - `http://localhost:8080`
+5. Paste the Client ID into `DEFAULT_GOOGLE_CLIENT_ID` in `index.html` (or test it directly in Settings).
 
 ## Tech Stack
 - Vanilla HTML5, CSS3, JavaScript (Zero external dependencies)

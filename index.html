@@ -16,6 +16,7 @@
   <meta name="apple-mobile-web-app-title" content="Expense Tracker">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
     :root {
@@ -1422,6 +1423,47 @@
       </button>
     </div>
 
+    <!-- Google Drive / Google Sheets Cloud Sync Card -->
+    <div class="card">
+      <div class="section-title">
+        <span>☁️ Google Drive / Sheets Sync</span>
+        <span id="gsheetBadge" style="font-size: 12px; font-weight: 700; color: var(--text-muted);">Not connected</span>
+      </div>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.45;">
+        Save and restore your transactions directly in a Google Sheet inside your own Google Drive.
+      </p>
+
+      <div id="gsheetDisconnectedControls">
+        <div id="gsheetClientIdWrap" class="form-group" style="display: none;">
+          <label class="form-label">Google OAuth Client ID (Optional / Setup)</label>
+          <input type="text" id="gsheetClientIdInput" class="form-input" style="font-size: 13px; padding: 12px;" placeholder="xxxx.apps.googleusercontent.com">
+        </div>
+        <button type="button" class="btn-main-submit" style="background: #0f9d58; height: 48px; margin-top: 0;" onclick="connectGoogleSheets()">
+          🔗 Connect Google Sheets
+        </button>
+      </div>
+
+      <div id="gsheetConnectedControls" style="display: none;">
+        <div id="gsheetLastSyncText" style="font-size: 12px; color: var(--text-sub); margin-bottom: 12px;"></div>
+        <button class="settings-btn" onclick="syncToGoogleSheet()">
+          <span>⬆️ Sync Now to Google Sheet</span>
+          <span>›</span>
+        </button>
+        <button class="settings-btn" onclick="restoreFromGoogleSheet()">
+          <span>⬇️ Restore from Google Sheet</span>
+          <span>›</span>
+        </button>
+        <button class="settings-btn" onclick="openGoogleSheetInDrive()">
+          <span>📄 Open in Google Sheets</span>
+          <span>↗</span>
+        </button>
+        <button class="settings-btn danger" onclick="disconnectGoogleSheets()">
+          <span>🔌 Disconnect Google Sheet</span>
+          <span>✕</span>
+        </button>
+      </div>
+    </div>
+
     <!-- Backup & Restore Card -->
     <div class="card">
       <div class="section-title">
@@ -1443,6 +1485,12 @@
         <span>📥 Export Transactions (CSV / Excel)</span>
         <span>›</span>
       </button>
+
+      <button class="settings-btn" onclick="document.getElementById('csvRestoreInput').click()">
+        <span>📤 Restore / Import Transactions (CSV)</span>
+        <span>›</span>
+      </button>
+      <input type="file" id="csvRestoreInput" accept=".csv,text/csv" style="display: none;" onchange="importCsvBackup(event)">
 
       <button class="settings-btn danger" onclick="resetAllData()">
         <span>⚠️ Reset All Data</span>
@@ -2090,6 +2138,301 @@
       a.click();
       URL.revokeObjectURL(url);
       showToast('CSV exported!');
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current);
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current);
+      return result;
+    }
+
+    function importCsvBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const lines = e.target.result.split(/\r?\n/).filter(l => l.trim());
+          if (lines.length < 2) {
+            alert('CSV file has no transaction rows.');
+            return;
+          }
+          const imported = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = parseCsvLine(lines[i]);
+            if (cols.length < 6) continue;
+            const amount = parseFloat(cols[5]);
+            if (!amount || amount <= 0) continue;
+            imported.push({
+              id: cols[0] || ('tx_' + Date.now() + '_' + i),
+              date: cols[1] || getTodayString(),
+              type: cols[2] === 'income' ? 'income' : 'expense',
+              category: cols[3] || 'Other Expenses 🎈',
+              note: cols[4] || '',
+              amount: amount,
+              timestamp: Date.now() - (lines.length - i)
+            });
+          }
+          if (imported.length === 0) {
+            alert('No valid transactions found in CSV.');
+            return;
+          }
+          if (!confirm(`Import ${imported.length} transactions from CSV? This will replace your current transactions.`)) {
+            return;
+          }
+          transactions = imported;
+          localStorage.setItem('mm_transactions', JSON.stringify(transactions));
+          showToast('CSV restored successfully!');
+          goBack();
+        } catch (err) {
+          alert('Could not parse CSV file.');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ================= GOOGLE DRIVE / SHEETS SYNC =================
+    // Paste your Google Cloud OAuth Web Client ID here for all blog users:
+    const DEFAULT_GOOGLE_CLIENT_ID = '';
+    const GSHEET_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    let googleAccessToken = '';
+    let gsheetId = localStorage.getItem('mm_gsheet_id') || '';
+
+    function getEffectiveGoogleClientId() {
+      const saved = (localStorage.getItem('mm_google_client_id') || '').trim();
+      return DEFAULT_GOOGLE_CLIENT_ID || saved;
+    }
+
+    function updateGoogleSheetUI() {
+      const badge = document.getElementById('gsheetBadge');
+      const disc = document.getElementById('gsheetDisconnectedControls');
+      const conn = document.getElementById('gsheetConnectedControls');
+      const cidWrap = document.getElementById('gsheetClientIdWrap');
+      const cidInput = document.getElementById('gsheetClientIdInput');
+      const lastSyncEl = document.getElementById('gsheetLastSyncText');
+      if (!badge) return;
+
+      if (!DEFAULT_GOOGLE_CLIENT_ID && cidWrap) {
+        cidWrap.style.display = 'block';
+        if (cidInput && !cidInput.value) {
+          cidInput.value = localStorage.getItem('mm_google_client_id') || '';
+        }
+      }
+
+      if (gsheetId) {
+        badge.innerText = 'Connected ✓';
+        badge.style.color = 'var(--success)';
+        disc.style.display = 'none';
+        conn.style.display = 'block';
+        const lastSync = localStorage.getItem('mm_gsheet_last_sync');
+        lastSyncEl.innerText = lastSync ? `Last synced: ${lastSync}` : 'Ready to sync with your Google Sheet.';
+      } else {
+        badge.innerText = 'Not connected';
+        badge.style.color = 'var(--text-muted)';
+        disc.style.display = 'block';
+        conn.style.display = 'none';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateGoogleSheetUI();
+    });
+
+    function requestGoogleToken(callback) {
+      if (!navigator.onLine) {
+        alert('You are offline. Connect to the internet to sync with Google Sheets.');
+        return;
+      }
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        alert('Google Sign-In library is still loading or blocked. Please try again in a moment.');
+        return;
+      }
+      const cidInput = document.getElementById('gsheetClientIdInput');
+      if (!DEFAULT_GOOGLE_CLIENT_ID && cidInput && cidInput.value.trim()) {
+        localStorage.setItem('mm_google_client_id', cidInput.value.trim());
+      }
+      const clientId = getEffectiveGoogleClientId();
+      if (!clientId) {
+        alert('Google OAuth Client ID is not configured yet. Add your Google Cloud Client ID to connect.');
+        return;
+      }
+
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: GSHEET_SCOPE,
+        callback: (resp) => {
+          if (resp.error) {
+            alert('Google authorization failed: ' + resp.error);
+            return;
+          }
+          googleAccessToken = resp.access_token;
+          callback(googleAccessToken);
+        }
+      });
+      tokenClient.requestAccessToken({ prompt: googleAccessToken ? '' : 'consent' });
+    }
+
+    async function connectGoogleSheets() {
+      requestGoogleToken(async (token) => {
+        try {
+          if (!gsheetId) {
+            showToast('Creating Google Sheet...');
+            const res = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
+              method: 'POST',
+              headers: {
+                'Authorization': 'Bearer ' + token,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                properties: { title: 'Daily Expense & Savings Tracker' },
+                sheets: [
+                  { properties: { title: 'Transactions' } },
+                  { properties: { title: 'Budget' } }
+                ]
+              })
+            });
+            if (!res.ok) throw new Error('Failed to create Google Sheet');
+            const created = await res.json();
+            gsheetId = created.spreadsheetId;
+            localStorage.setItem('mm_gsheet_id', gsheetId);
+          }
+          await pushDataToSheet(token);
+          updateGoogleSheetUI();
+          showToast('Google Sheet connected & synced!');
+        } catch (err) {
+          alert('Could not create/sync Google Sheet: ' + err.message);
+        }
+      });
+    }
+
+    async function pushDataToSheet(token) {
+      const txRows = [['ID', 'Date', 'Type', 'Category', 'Note', 'Amount', 'Timestamp']];
+      transactions.forEach(t => {
+        txRows.push([t.id, t.date, t.type, t.category || '', t.note || '', t.amount, t.timestamp || Date.now()]);
+      });
+      const budgetRows = [
+        ['Key', 'Value'],
+        ['fixedSalary', fixedSalary],
+        ['lastSyncedAt', new Date().toISOString()]
+      ];
+
+      await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${gsheetId}/values:batchClear`, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ranges: ['Transactions!A:G', 'Budget!A:B'] })
+      });
+
+      const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${gsheetId}/values:batchUpdate`, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          valueInputOption: 'USER_ENTERED',
+          data: [
+            { range: 'Transactions!A1', values: txRows },
+            { range: 'Budget!A1', values: budgetRows }
+          ]
+        })
+      });
+      if (!res.ok) throw new Error('Failed to write data to Google Sheet');
+      localStorage.setItem('mm_gsheet_last_sync', new Date().toLocaleString());
+    }
+
+    function syncToGoogleSheet() {
+      if (!gsheetId) return connectGoogleSheets();
+      const run = async (token) => {
+        try {
+          await pushDataToSheet(token);
+          updateGoogleSheetUI();
+          showToast('Synced to Google Sheet!');
+        } catch (err) {
+          googleAccessToken = '';
+          alert('Sync failed: ' + err.message);
+        }
+      };
+      if (googleAccessToken) run(googleAccessToken);
+      else requestGoogleToken(run);
+    }
+
+    function restoreFromGoogleSheet() {
+      if (!gsheetId) return alert('No Google Sheet connected.');
+      const run = async (token) => {
+        try {
+          const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${gsheetId}/values:batchGet?ranges=Transactions!A2:G&ranges=Budget!A2:B`, {
+            headers: { 'Authorization': 'Bearer ' + token }
+          });
+          if (!res.ok) throw new Error('Could not read from Google Sheet');
+          const data = await res.json();
+          const txValues = (data.valueRanges[0] && data.valueRanges[0].values) || [];
+          const budgetValues = (data.valueRanges[1] && data.valueRanges[1].values) || [];
+
+          if (!confirm(`Restore ${txValues.length} transactions from Google Sheet? This will replace your current data.`)) {
+            return;
+          }
+
+          transactions = txValues
+            .filter(r => r.length >= 6 && parseFloat(r[5]) > 0)
+            .map((r, i) => ({
+              id: r[0] || ('tx_' + Date.now() + '_' + i),
+              date: r[1] || getTodayString(),
+              type: r[2] === 'income' ? 'income' : 'expense',
+              category: r[3] || 'Other Expenses 🎈',
+              note: r[4] || '',
+              amount: parseFloat(r[5]),
+              timestamp: parseInt(r[6], 10) || Date.now()
+            }));
+
+          const salaryRow = budgetValues.find(r => r[0] === 'fixedSalary');
+          if (salaryRow) fixedSalary = parseFloat(salaryRow[1]) || 0;
+
+          localStorage.setItem('mm_transactions', JSON.stringify(transactions));
+          localStorage.setItem('mm_fixed_salary', fixedSalary.toString());
+          document.getElementById('settingsSalaryInput').value = fixedSalary || '';
+          showToast('Restored from Google Sheet!');
+          goBack();
+        } catch (err) {
+          googleAccessToken = '';
+          alert('Restore failed: ' + err.message);
+        }
+      };
+      if (googleAccessToken) run(googleAccessToken);
+      else requestGoogleToken(run);
+    }
+
+    function openGoogleSheetInDrive() {
+      if (gsheetId) {
+        window.open(`https://docs.google.com/spreadsheets/d/${gsheetId}`, '_blank', 'noopener');
+      }
+    }
+
+    function disconnectGoogleSheets() {
+      if (confirm('Disconnect this Google Sheet? Your data in Google Drive will stay safe.')) {
+        localStorage.removeItem('mm_gsheet_id');
+        localStorage.removeItem('mm_gsheet_last_sync');
+        gsheetId = '';
+        googleAccessToken = '';
+        updateGoogleSheetUI();
+        showToast('Google Sheet disconnected');
+      }
     }
 
     function resetAllData() {
