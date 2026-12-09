@@ -32,9 +32,9 @@ A lightweight, offline-first Progressive Web App (PWA) to track daily expenses, 
 2. Go to **Settings → Pages**.
 3. Under **Build and deployment**, set Source to **Deploy from a branch**, select `main` and `/ (root)`, then click **Save**.
 4. Your live HTTPS PWA URL will be:
-   `https://devbykushan.github.io/Daily-Expense-Savings-Tracker/`
+   `https://devbykushan.github.io/Daily-Expense/`
 
 ## Embed in Blogger
 1. Open `blogger-embed.html`.
-2. Replace `https://devbykushan.github.io/Daily-Expense-Savings-Tracker/` with your GitHub Pages URL.
+2. Replace `https://devbykushan.github.io/Daily-Expense/` with your GitHub Pages URL.
 3. Paste the snippet into a new Blogger Page in **HTML view** and publish.
