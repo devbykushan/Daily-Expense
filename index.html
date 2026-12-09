@@ -44,6 +44,60 @@
       --safe-bottom: env(safe-area-inset-bottom, 16px);
     }
 
+    [data-theme="dark"] {
+      --bg: #0f1115;
+      --card-bg: #1a1d24;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text-main: #f2f4f8;
+      --text-muted: #98a0ad;
+      --text-sub: #b8c0cc;
+      --primary: #3b82f6;
+      --primary-light: rgba(59, 130, 246, 0.18);
+      --success-light: rgba(52, 199, 89, 0.16);
+      --danger-light: rgba(255, 59, 48, 0.16);
+      --warning-light: rgba(255, 149, 0, 0.16);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="dark"] .hero-card {
+      background: linear-gradient(145deg, #1d222c 0%, #161a22 100%);
+    }
+
+    [data-theme="dark"] .mini-card,
+    [data-theme="dark"] .tx-item,
+    [data-theme="dark"] .cat-pill,
+    [data-theme="dark"] .cat-select-btn,
+    [data-theme="dark"] .form-input,
+    [data-theme="dark"] .settings-btn,
+    [data-theme="dark"] .month-switcher,
+    [data-theme="dark"] .header-icon-btn,
+    [data-theme="dark"] .nav-back-btn,
+    [data-theme="dark"] .tx-search-input,
+    [data-theme="dark"] .setup-banner {
+      background: var(--card-bg);
+      color: var(--text-main);
+      border-color: var(--card-border);
+    }
+
+    [data-theme="dark"] .top-tabs,
+    [data-theme="dark"] .segmented-control,
+    [data-theme="dark"] .month-nav-btn,
+    [data-theme="dark"] .tx-icon,
+    [data-theme="dark"] .daily-stat-box,
+    [data-theme="dark"] .mini-list-item,
+    [data-theme="dark"] .amt-chip {
+      background: #242934;
+      color: var(--text-main);
+      border-color: var(--card-border);
+    }
+
+    [data-theme="dark"] .seg-btn.active,
+    [data-theme="dark"] .top-tab-btn.active {
+      background: #2f3644;
+      color: #ffffff;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -1190,6 +1244,8 @@
           <button class="btn-install-now" onclick="triggerPwaInstall()">📲 Install</button>
           <button class="btn-install-dismiss" onclick="dismissInstallBanner()" aria-label="Dismiss">✕</button>
         </div>
+        <button id="headerSyncBtn" class="header-icon-btn" onclick="syncToGoogleSheet()" title="Sync to Google Sheets" style="display: none;">☁️</button>
+        <button id="themeToggleBtn" class="header-icon-btn" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
         <button class="header-icon-btn" onclick="goToView('view-settings')" title="Settings & Backup">⚙️</button>
       </div>
     </div>
@@ -1494,6 +1550,11 @@
         <input type="number" id="settingsSalaryInput" class="form-input" placeholder="e.g. 25000">
       </div>
 
+      <div class="form-group">
+        <label class="form-label">Monthly Savings Goal (Rs. — Optional)</label>
+        <input type="number" id="settingsSavingsGoalInput" class="form-input" placeholder="e.g. 5000">
+      </div>
+
       <button type="button" class="btn-main-submit" style="background: var(--primary); height: 48px;" onclick="saveFixedSalary()">
         Save Monthly Budget
       </button>
@@ -1607,6 +1668,16 @@
       </button>
     </div>
 
+    <!-- Privacy & Security Card -->
+    <div class="card">
+      <div class="section-title">
+        <span>🔒 Privacy &amp; Data Security</span>
+      </div>
+      <p style="font-size: 13px; color: var(--text-sub); line-height: 1.55;">
+        <b>100% Private by Design:</b> Your transactions and budget stay on your own device (<code>localStorage</code>) with zero tracking or developer servers. If you connect Google Sheets, data is saved only inside your own Google Drive using the restricted <code>drive.file</code> permission.
+      </p>
+    </div>
+
     <button type="button" class="btn-cancel-flat" onclick="goBack()">
       ‹ Back to Dashboard
     </button>
@@ -1617,6 +1688,7 @@
     // ================= APP STATE =================
     let transactions = JSON.parse(localStorage.getItem('mm_transactions') || '[]');
     let fixedSalary = parseFloat(localStorage.getItem('mm_fixed_salary') || '0');
+    let savingsGoal = parseFloat(localStorage.getItem('mm_savings_goal') || '0');
     let customCategories = JSON.parse(localStorage.getItem('mm_custom_categories') || '[]');
     let recurringExpenses = JSON.parse(localStorage.getItem('mm_recurring_expenses') || '[]');
     let autoSyncEnabled = localStorage.getItem('mm_gsheet_auto_sync') !== '0';
@@ -1645,8 +1717,11 @@
 
     // ================= INIT & PWA =================
     window.addEventListener('DOMContentLoaded', () => {
+      applyTheme(localStorage.getItem('mm_theme') || 'light');
       document.getElementById('formDate').value = getTodayString();
       document.getElementById('settingsSalaryInput').value = fixedSalary || '';
+      const goalInput = document.getElementById('settingsSavingsGoalInput');
+      if (goalInput) goalInput.value = savingsGoal || '';
       applyRecurringExpensesForCurrentMonth();
       renderCategoriesUI();
       renderCustomCategorySettings();
@@ -1716,6 +1791,20 @@
       el.innerText = msg;
       el.classList.add('show');
       setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) btn.innerText = isDark ? '☀️' : '🌙';
+    }
+
+    function toggleDarkMode() {
+      const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      const next = current === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('mm_theme', next);
+      applyTheme(next);
     }
 
     // ================= NAVIGATION =================
@@ -2070,15 +2159,16 @@
       });
 
       const netBalance = totalIncome - totalExpense;
+      const spendableBalance = netBalance - (Number.isFinite(savingsGoal) && savingsGoal > 0 ? savingsGoal : 0);
       const daysLeft = isCurrentMonth ? getRemainingDaysInMonth() : 1;
-      const dailySafeLimit = isCurrentMonth && netBalance > 0 ? Math.round(netBalance / daysLeft) : 0;
-      const todayAllowance = isCurrentMonth && (netBalance + todaySpend) > 0
-        ? Math.round((netBalance + todaySpend) / daysLeft)
+      const dailySafeLimit = isCurrentMonth && spendableBalance > 0 ? Math.round(spendableBalance / daysLeft) : 0;
+      const todayAllowance = isCurrentMonth && (spendableBalance + todaySpend) > 0
+        ? Math.round((spendableBalance + todaySpend) / daysLeft)
         : 0;
       const todayRemaining = todayAllowance - todaySpend;
 
       return {
-        ym, isCurrentMonth, totalIncome, totalExpense, netBalance,
+        ym, isCurrentMonth, totalIncome, totalExpense, netBalance, spendableBalance,
         todaySpend, todayIncome, daysLeft, dailySafeLimit, todayRemaining
       };
     }
@@ -2121,7 +2211,9 @@
           statusSub.innerText = "Over today's limit";
         }
         document.getElementById('dailySafeLimitDisplay').innerText = formatRs(m.dailySafeLimit) + '/day';
-        document.getElementById('safeLimitSub').innerText = `For ${m.daysLeft} day${m.daysLeft > 1 ? 's' : ''} left this month`;
+        document.getElementById('safeLimitSub').innerText = savingsGoal > 0
+          ? `After ${formatRs(savingsGoal)} savings goal • ${m.daysLeft}d left`
+          : `For ${m.daysLeft} day${m.daysLeft > 1 ? 's' : ''} left this month`;
       } else {
         const [y, mo] = m.ym.split('-').map(Number);
         const daysInMonth = new Date(y, mo, 0).getDate();
@@ -2453,6 +2545,28 @@
       };
     }
 
+    function sanitizeCustomCategory(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const name = String(raw.name || '').trim().slice(0, 24);
+      if (!name) return null;
+      const emoji = String(raw.emoji || '🏷️').trim().slice(0, 4) || '🏷️';
+      return { emoji, name };
+    }
+
+    function sanitizeRecurringExpense(raw, idx) {
+      if (!raw || typeof raw !== 'object') return null;
+      const note = String(raw.note || '').trim().slice(0, 40);
+      const amount = parseFloat(raw.amount);
+      if (!note || !Number.isFinite(amount) || amount <= 0 || amount > 1000000000) return null;
+      const cleanId = String(raw.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      return {
+        id: cleanId || ('rec_' + Date.now() + '_' + (idx || 0)),
+        note,
+        amount,
+        category: String(raw.category || 'Boarding / Hostel 🏠').slice(0, 80)
+      };
+    }
+
     function saveFixedSalary() {
       const rawVal = document.getElementById('settingsSalaryInput').value;
       const val = rawVal === '' ? 0 : parseFloat(rawVal);
@@ -2460,8 +2574,17 @@
         alert('Please enter a valid monthly budget (0 or positive).');
         return;
       }
+      const goalInput = document.getElementById('settingsSavingsGoalInput');
+      const rawGoal = goalInput ? goalInput.value : '';
+      const goalVal = rawGoal === '' ? 0 : parseFloat(rawGoal);
+      if (!Number.isFinite(goalVal) || goalVal < 0 || goalVal > 1000000000) {
+        alert('Please enter a valid savings goal (0 or positive).');
+        return;
+      }
       fixedSalary = val;
+      savingsGoal = goalVal;
       localStorage.setItem('mm_fixed_salary', val.toString());
+      localStorage.setItem('mm_savings_goal', goalVal.toString());
       scheduleAutoSync();
       showToast('Monthly budget saved!');
       goBack();
@@ -2470,9 +2593,12 @@
     function exportJsonBackup() {
       const payload = {
         app: 'DailyExpenseSavingsTracker',
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         fixedSalary: fixedSalary,
+        savingsGoal: savingsGoal,
+        customCategories: customCategories,
+        recurringExpenses: recurringExpenses,
         transactions: transactions
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -2508,11 +2634,27 @@
             return;
           }
           const parsedSalary = parseFloat(data.fixedSalary || 0);
+          const parsedGoal = parseFloat(data.savingsGoal || 0);
           transactions = cleaned;
           fixedSalary = Number.isFinite(parsedSalary) && parsedSalary >= 0 && parsedSalary <= 1000000000 ? parsedSalary : 0;
+          savingsGoal = Number.isFinite(parsedGoal) && parsedGoal >= 0 && parsedGoal <= 1000000000 ? parsedGoal : 0;
+          if (Array.isArray(data.customCategories)) {
+            customCategories = data.customCategories.map(sanitizeCustomCategory).filter(Boolean);
+            localStorage.setItem('mm_custom_categories', JSON.stringify(customCategories));
+          }
+          if (Array.isArray(data.recurringExpenses)) {
+            recurringExpenses = data.recurringExpenses.map((r, i) => sanitizeRecurringExpense(r, i)).filter(Boolean);
+            localStorage.setItem('mm_recurring_expenses', JSON.stringify(recurringExpenses));
+          }
           localStorage.setItem('mm_transactions', JSON.stringify(transactions));
           localStorage.setItem('mm_fixed_salary', fixedSalary.toString());
+          localStorage.setItem('mm_savings_goal', savingsGoal.toString());
           document.getElementById('settingsSalaryInput').value = fixedSalary || '';
+          const goalInput = document.getElementById('settingsSavingsGoalInput');
+          if (goalInput) goalInput.value = savingsGoal || '';
+          renderCategoriesUI();
+          renderCustomCategorySettings();
+          renderRecurringSettings();
           showToast('Backup restored successfully!');
           goBack();
         } catch (err) {
@@ -2647,6 +2789,9 @@
         }
       }
 
+      const headerSyncBtn = document.getElementById('headerSyncBtn');
+      if (headerSyncBtn) headerSyncBtn.style.display = gsheetId ? 'flex' : 'none';
+
       if (gsheetId) {
         badge.innerText = 'Connected ✓';
         badge.style.color = 'var(--success)';
@@ -2762,6 +2907,9 @@
       const budgetRows = [
         ['Key', 'Value'],
         ['fixedSalary', fixedSalary],
+        ['savingsGoal', savingsGoal],
+        ['customCategories', JSON.stringify(customCategories)],
+        ['recurringExpenses', JSON.stringify(recurringExpenses)],
         ['lastSyncedAt', new Date().toISOString()]
       ];
 
@@ -2837,10 +2985,41 @@
             const parsed = parseFloat(salaryRow[1]);
             fixedSalary = Number.isFinite(parsed) && parsed >= 0 && parsed <= 1000000000 ? parsed : 0;
           }
+          const goalRow = budgetValues.find(r => r[0] === 'savingsGoal');
+          if (goalRow) {
+            const parsedGoal = parseFloat(goalRow[1]);
+            savingsGoal = Number.isFinite(parsedGoal) && parsedGoal >= 0 && parsedGoal <= 1000000000 ? parsedGoal : 0;
+          }
+          const catRow = budgetValues.find(r => r[0] === 'customCategories');
+          if (catRow && catRow[1]) {
+            try {
+              const parsedCats = JSON.parse(catRow[1]);
+              if (Array.isArray(parsedCats)) {
+                customCategories = parsedCats.map(sanitizeCustomCategory).filter(Boolean);
+                localStorage.setItem('mm_custom_categories', JSON.stringify(customCategories));
+              }
+            } catch (_) {}
+          }
+          const recRow = budgetValues.find(r => r[0] === 'recurringExpenses');
+          if (recRow && recRow[1]) {
+            try {
+              const parsedRecs = JSON.parse(recRow[1]);
+              if (Array.isArray(parsedRecs)) {
+                recurringExpenses = parsedRecs.map((r, i) => sanitizeRecurringExpense(r, i)).filter(Boolean);
+                localStorage.setItem('mm_recurring_expenses', JSON.stringify(recurringExpenses));
+              }
+            } catch (_) {}
+          }
 
           localStorage.setItem('mm_transactions', JSON.stringify(transactions));
           localStorage.setItem('mm_fixed_salary', fixedSalary.toString());
+          localStorage.setItem('mm_savings_goal', savingsGoal.toString());
           document.getElementById('settingsSalaryInput').value = fixedSalary || '';
+          const goalInput = document.getElementById('settingsSavingsGoalInput');
+          if (goalInput) goalInput.value = savingsGoal || '';
+          renderCategoriesUI();
+          renderCustomCategorySettings();
+          renderRecurringSettings();
           showToast('Restored from Google Sheet!');
           goBack();
         } catch (err) {
