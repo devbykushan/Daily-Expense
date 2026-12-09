@@ -45,6 +45,7 @@
     }
 
     [data-theme="dark"] {
+      color-scheme: dark;
       --bg: #0f1115;
       --card-bg: #1a1d24;
       --card-border: rgba(255, 255, 255, 0.08);
@@ -62,6 +63,11 @@
 
     [data-theme="dark"] .hero-card {
       background: linear-gradient(145deg, #1d222c 0%, #161a22 100%);
+      border-color: rgba(59, 130, 246, 0.25);
+    }
+
+    [data-theme="dark"] .hero-stats-row {
+      border-top-color: rgba(255, 255, 255, 0.08);
     }
 
     [data-theme="dark"] .mini-card,
@@ -74,9 +80,20 @@
     [data-theme="dark"] .header-icon-btn,
     [data-theme="dark"] .nav-back-btn,
     [data-theme="dark"] .tx-search-input,
-    [data-theme="dark"] .setup-banner {
+    [data-theme="dark"] .setup-banner,
+    [data-theme="dark"] .empty-state {
       background: var(--card-bg);
       color: var(--text-main);
+      border-color: var(--card-border);
+    }
+
+    [data-theme="dark"] .mini-card.full-span {
+      background: linear-gradient(135deg, #1f2735 0%, #1a1d24 100%);
+      border-color: rgba(59, 130, 246, 0.25);
+    }
+
+    [data-theme="dark"] .mini-card.subtle-box {
+      background: #222630;
       border-color: var(--card-border);
     }
 
@@ -86,14 +103,27 @@
     [data-theme="dark"] .tx-icon,
     [data-theme="dark"] .daily-stat-box,
     [data-theme="dark"] .mini-list-item,
-    [data-theme="dark"] .amt-chip {
+    [data-theme="dark"] .amt-chip,
+    [data-theme="dark"] .progress-bar-bg,
+    [data-theme="dark"] .cat-bar-track,
+    [data-theme="dark"] .trend-bar-wrap {
       background: #242934;
       color: var(--text-main);
       border-color: var(--card-border);
     }
 
+    [data-theme="dark"] .cat-select-btn.selected {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: var(--primary);
+    }
+
     [data-theme="dark"] .seg-btn.active,
     [data-theme="dark"] .top-tab-btn.active {
+      background: #2f3644;
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] .toast {
       background: #2f3644;
       color: #ffffff;
     }
@@ -1245,7 +1275,7 @@
           <button class="btn-install-dismiss" onclick="dismissInstallBanner()" aria-label="Dismiss">✕</button>
         </div>
         <button id="headerSyncBtn" class="header-icon-btn" onclick="syncToGoogleSheet()" title="Sync to Google Sheets" style="display: none;">☁️</button>
-        <button id="themeToggleBtn" class="header-icon-btn" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
+        <button id="themeToggleBtn" class="header-icon-btn theme-toggle-btn" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
         <button class="header-icon-btn" onclick="goToView('view-settings')" title="Settings & Backup">⚙️</button>
       </div>
     </div>
@@ -1367,6 +1397,7 @@
         <span class="header-title">📊 Analytics</span>
       </div>
       <div class="header-actions">
+        <button class="header-icon-btn theme-toggle-btn" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
         <button class="header-icon-btn" onclick="goToView('view-settings')" title="Settings & Backup">⚙️</button>
       </div>
     </div>
@@ -1412,12 +1443,12 @@
         <span>🛡️ Daily Safe Limit & Pace</span>
       </div>
       <div class="mini-grid" style="margin-bottom: 0;">
-        <div class="mini-card" style="background: #f8f9fc; box-shadow: none;">
+        <div class="mini-card subtle-box" style="box-shadow: none;">
           <div class="mini-title">Safe Daily Limit</div>
           <div class="mini-value" id="anSafeLimit" style="color: var(--primary);">Rs. 0</div>
           <div class="mini-sub" id="anDaysLeft">0 days left in month</div>
         </div>
-        <div class="mini-card" style="background: #f8f9fc; box-shadow: none;">
+        <div class="mini-card subtle-box" style="box-shadow: none;">
           <div class="mini-title">Avg. Daily Spend</div>
           <div class="mini-value" id="anAvgDaily" style="color: var(--text-main);">Rs. 0</div>
           <div class="mini-sub" id="anPaceStatus">Based on this month</div>
@@ -1796,8 +1827,11 @@
     function applyTheme(theme) {
       const isDark = theme === 'dark';
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-      const btn = document.getElementById('themeToggleBtn');
-      if (btn) btn.innerText = isDark ? '☀️' : '🌙';
+      document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+        btn.innerText = isDark ? '☀️' : '🌙';
+      });
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0f1115' : '#007aff');
     }
 
     function toggleDarkMode() {
@@ -2516,8 +2550,8 @@
             <g transform="rotate(-90 60 60)">
               ${circles}
             </g>
-            <text x="60" y="57" text-anchor="middle" font-size="11" font-weight="600" fill="#8e8e93">Total</text>
-            <text x="60" y="72" text-anchor="middle" font-size="12" font-weight="800" fill="#1c1c1e">${grandTotal >= 1000 ? 'Rs.' + (grandTotal / 1000).toFixed(1) + 'k' : 'Rs.' + Math.round(grandTotal)}</text>
+            <text x="60" y="57" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-muted)">Total</text>
+            <text x="60" y="72" text-anchor="middle" font-size="12" font-weight="800" fill="var(--text-main)">${grandTotal >= 1000 ? 'Rs.' + (grandTotal / 1000).toFixed(1) + 'k' : 'Rs.' + Math.round(grandTotal)}</text>
           </svg>
           <div class="donut-legend">${legendHtml}</div>
         </div>
