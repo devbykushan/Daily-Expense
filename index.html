@@ -55,7 +55,7 @@
       background-color: var(--bg);
       color: var(--text-main);
       padding-top: calc(var(--safe-top) + 8px);
-      padding-bottom: calc(var(--safe-bottom) + 96px);
+      padding-bottom: calc(var(--safe-bottom) + 120px);
       padding-left: 16px;
       padding-right: 16px;
       min-height: 100vh;
@@ -754,6 +754,115 @@
       font-weight: 800;
     }
 
+    /* Setup Banner */
+    .setup-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #ffffff;
+      border: 1.5px solid rgba(0, 122, 255, 0.25);
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .setup-banner.show {
+      display: flex;
+    }
+
+    .setup-banner-text {
+      font-size: 13px;
+      color: var(--text-sub);
+      line-height: 1.4;
+    }
+
+    .setup-banner-text strong {
+      display: block;
+      font-size: 14px;
+      color: var(--text-main);
+      margin-bottom: 2px;
+    }
+
+    .btn-setup-go {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Quick Amount Chips */
+    .quick-amounts {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .amt-chip {
+      background: #f2f5fa;
+      border: 1px solid #e0e5ee;
+      color: var(--primary);
+      border-radius: 20px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.12s;
+    }
+
+    .amt-chip:active {
+      transform: scale(0.94);
+      background: var(--primary-light);
+    }
+
+    /* Transaction Search & Actions */
+    .tx-search-wrap {
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .tx-search-wrap.show {
+      display: block;
+    }
+
+    .tx-search-input {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 14px;
+      color: var(--text-main);
+      outline: none;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tx-search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .tx-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .tx-edit-btn {
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
     /* Fixed Bottom Action Floating Bar */
     .floating-bar {
       position: fixed;
@@ -987,6 +1096,15 @@
       <button class="top-tab-btn" onclick="switchMainTab('analytics')">📊 Analytics</button>
     </div>
 
+    <!-- First-Time Setup Banner -->
+    <div id="setupBanner" class="setup-banner">
+      <div class="setup-banner-text">
+        <strong>👋 Set your monthly budget first</strong>
+        Add your monthly allowance or salary to unlock your Daily Safe Limit.
+      </div>
+      <button class="btn-setup-go" onclick="goToView('view-settings')">Set Budget</button>
+    </div>
+
     <!-- Hero Card: Remaining Balance -->
     <div class="card hero-card">
       <div class="hero-badge-row">
@@ -1050,13 +1168,17 @@
 
     <!-- Transaction History Section -->
     <div class="section-title" style="margin-top: 20px;">
-      <span>Transactions</span>
+      <span>Transactions <span id="txCountLabel" style="font-size: 13px; color: var(--text-muted); font-weight: 600;"></span></span>
     </div>
 
     <div class="segmented-control">
       <button class="seg-btn active" id="btnFilterToday" onclick="setFilter('today')">Today</button>
       <button class="seg-btn" id="btnFilterMonth" onclick="setFilter('month')">This Month</button>
       <button class="seg-btn" id="btnFilterAll" onclick="setFilter('all')">All Time</button>
+    </div>
+
+    <div class="tx-search-wrap" id="txSearchWrap">
+      <input type="search" id="txSearchInput" class="tx-search-input" placeholder="🔍 Search by note or category..." oninput="renderList()">
     </div>
 
     <div class="tx-list" id="transactionListContainer">
@@ -1189,11 +1311,19 @@
 
     <div class="card">
       <form id="txForm" onsubmit="handleFormSubmit(event)">
+        <input type="hidden" id="formTxId" value="">
         <input type="hidden" id="formTxType" value="expense">
 
         <div class="form-group">
           <label class="form-label">Amount (Rs.) *</label>
           <input type="number" id="formAmount" class="form-input" placeholder="e.g. 350" required inputmode="decimal" step="any" autofocus>
+          <div class="quick-amounts">
+            <button type="button" class="amt-chip" onclick="addQuickAmount(100)">+100</button>
+            <button type="button" class="amt-chip" onclick="addQuickAmount(200)">+200</button>
+            <button type="button" class="amt-chip" onclick="addQuickAmount(500)">+500</button>
+            <button type="button" class="amt-chip" onclick="addQuickAmount(1000)">+1,000</button>
+            <button type="button" class="amt-chip" onclick="addQuickAmount(2000)">+2,000</button>
+          </div>
         </div>
 
         <div class="form-group" id="formCategoryGroup">
@@ -1440,23 +1570,38 @@
       if (target.id === 'view-analytics') renderAnalytics();
     }
 
-    // ================= ADD TRANSACTION =================
-    function openAddTransaction(type, presetCat) {
-      document.getElementById('formTxType').value = type;
-      document.getElementById('formAmount').value = '';
-      document.getElementById('formNote').value = '';
-      document.getElementById('formDate').value = getTodayString();
+    // ================= ADD / EDIT TRANSACTION =================
+    function addQuickAmount(delta) {
+      const input = document.getElementById('formAmount');
+      const current = parseFloat(input.value) || 0;
+      input.value = current + delta;
+      input.focus();
+    }
 
-      const isExp = type === 'expense';
-      document.getElementById('formNavTitle').innerText = isExp ? 'Add Expense' : 'Add Income';
+    function openAddTransaction(type, presetCat, editId) {
+      const existing = editId ? transactions.find(t => t.id === editId) : null;
+      const effectiveType = existing ? existing.type : type;
+
+      document.getElementById('formTxId').value = existing ? existing.id : '';
+      document.getElementById('formTxType').value = effectiveType;
+      document.getElementById('formAmount').value = existing ? existing.amount : '';
+      document.getElementById('formNote').value = existing ? (existing.note || '') : '';
+      document.getElementById('formDate').value = existing ? (existing.date || getTodayString()) : getTodayString();
+
+      const isExp = effectiveType === 'expense';
+      document.getElementById('formNavTitle').innerText = existing
+        ? (isExp ? 'Edit Expense' : 'Edit Income')
+        : (isExp ? 'Add Expense' : 'Add Income');
       document.getElementById('formCategoryGroup').style.display = isExp ? 'block' : 'none';
 
       const submitBtn = document.getElementById('formSubmitBtn');
       submitBtn.style.background = isExp ? 'var(--danger)' : 'var(--success)';
-      submitBtn.innerText = isExp ? 'Save Expense' : 'Save Income';
+      submitBtn.innerText = existing
+        ? 'Update Record'
+        : (isExp ? 'Save Expense' : 'Save Income');
 
       if (isExp) {
-        const cat = presetCat || 'Canteen / Meals 🍛';
+        const cat = existing ? (existing.category || 'Canteen / Meals 🍛') : (presetCat || 'Canteen / Meals 🍛');
         document.getElementById('formSelectedCat').value = cat;
         const firstWord = cat.split(' ')[0];
         document.querySelectorAll('.cat-select-btn').forEach(btn => {
@@ -1464,7 +1609,6 @@
         });
       } else {
         document.getElementById('formSelectedCat').value = 'Allowance / Extra Income 💵';
-        document.getElementById('formNote').value = '';
       }
 
       goToView('view-add-transaction');
@@ -1485,19 +1629,32 @@
         return;
       }
 
-      const tx = {
-        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-        type: document.getElementById('formTxType').value,
-        amount: amount,
-        category: document.getElementById('formSelectedCat').value,
-        note: document.getElementById('formNote').value.trim(),
-        date: document.getElementById('formDate').value || getTodayString(),
-        timestamp: Date.now()
-      };
+      const editId = document.getElementById('formTxId').value;
+      const type = document.getElementById('formTxType').value;
+      const category = document.getElementById('formSelectedCat').value;
+      const note = document.getElementById('formNote').value.trim();
+      const date = document.getElementById('formDate').value || getTodayString();
 
-      transactions.push(tx);
+      if (editId) {
+        const idx = transactions.findIndex(t => t.id === editId);
+        if (idx !== -1) {
+          transactions[idx] = { ...transactions[idx], type, amount, category, note, date };
+        }
+        showToast('Record updated!');
+      } else {
+        transactions.push({
+          id: 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+          type,
+          amount,
+          category,
+          note,
+          date,
+          timestamp: Date.now()
+        });
+        showToast(type === 'expense' ? 'Expense added!' : 'Income added!');
+      }
+
       localStorage.setItem('mm_transactions', JSON.stringify(transactions));
-      showToast(tx.type === 'expense' ? 'Expense added!' : 'Income added!');
       goBack();
     }
 
@@ -1543,6 +1700,10 @@
 
     function renderDashboard() {
       const m = computeMonthMetrics();
+      const setupEl = document.getElementById('setupBanner');
+      if (setupEl) {
+        setupEl.classList.toggle('show', fixedSalary === 0 && transactions.length === 0);
+      }
 
       document.getElementById('netBalanceDisplay').innerText = formatRs(m.netBalance);
       document.getElementById('monthlyIncomeDisplay').innerText = formatRs(m.totalIncome);
@@ -1584,14 +1745,28 @@
 
     function renderList() {
       const container = document.getElementById('transactionListContainer');
+      const searchWrap = document.getElementById('txSearchWrap');
+      const searchInput = document.getElementById('txSearchInput');
+      const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
       const todayStr = getTodayString();
       const currentMonthPrefix = todayStr.substring(0, 7);
 
+      if (searchWrap) {
+        searchWrap.classList.toggle('show', transactions.length > 0);
+      }
+
       let filtered = transactions.filter(t => {
-        if (currentFilter === 'today') return t.date === todayStr;
-        if (currentFilter === 'month') return t.date && t.date.startsWith(currentMonthPrefix);
+        if (currentFilter === 'today' && t.date !== todayStr) return false;
+        if (currentFilter === 'month' && !(t.date && t.date.startsWith(currentMonthPrefix))) return false;
+        if (query) {
+          const hay = `${t.note || ''} ${t.category || ''}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
         return true;
       });
+
+      const countEl = document.getElementById('txCountLabel');
+      if (countEl) countEl.innerText = filtered.length > 0 ? `(${filtered.length})` : '';
 
       filtered.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
@@ -1599,8 +1774,8 @@
         container.innerHTML = `
           <div class="empty-state">
             <span style="font-size: 36px; display: block; margin-bottom: 8px;">📝</span>
-            <b>No transactions yet</b><br>
-            Tap <b>"Add Expense"</b> below to record your daily spending!
+            <b>${query ? 'No matching transactions' : 'No transactions yet'}</b><br>
+            ${query ? 'Try a different search keyword.' : 'Tap <b>"Add Expense"</b> below to record your daily spending!'}
           </div>
         `;
         return;
@@ -1623,7 +1798,10 @@
             </div>
             <div class="tx-right">
               <div class="tx-amount ${amountClass}">${sign} ${formatRs(t.amount)}</div>
-              <div class="tx-del-btn" onclick="deleteTx('${t.id}')">Delete ✕</div>
+              <div class="tx-actions">
+                <span class="tx-edit-btn" onclick="openAddTransaction('${t.type}', null, '${t.id}')">Edit</span>
+                <span class="tx-del-btn" onclick="deleteTx('${t.id}')">Delete</span>
+              </div>
             </div>
           </div>
         `;
@@ -1689,7 +1867,10 @@
       const avgDaily = dayOfMonth > 0 ? Math.round(m.totalExpense / dayOfMonth) : 0;
       document.getElementById('anAvgDaily').innerText = formatRs(avgDaily) + '/day';
       const paceEl = document.getElementById('anPaceStatus');
-      if (m.dailySafeLimit === 0 && m.netBalance <= 0) {
+      if (m.totalIncome === 0 && m.totalExpense === 0) {
+        paceEl.innerText = 'Set monthly budget';
+        paceEl.style.color = 'var(--text-muted)';
+      } else if (m.dailySafeLimit === 0 && m.netBalance <= 0) {
         paceEl.innerText = 'Budget exceeded';
         paceEl.style.color = 'var(--danger)';
       } else if (avgDaily <= m.dailySafeLimit) {
