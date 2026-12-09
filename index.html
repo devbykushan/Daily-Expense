@@ -1669,16 +1669,17 @@
     function handleFormSubmit(e) {
       e.preventDefault();
       const amount = parseFloat(document.getElementById('formAmount').value);
-      if (!amount || amount <= 0) {
-        alert('Please enter a valid amount.');
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) {
+        alert('Please enter a valid amount between 1 and 1,000,000,000.');
         return;
       }
 
       const editId = document.getElementById('formTxId').value;
-      const type = document.getElementById('formTxType').value;
-      const category = document.getElementById('formSelectedCat').value;
-      const note = document.getElementById('formNote').value.trim();
-      const date = document.getElementById('formDate').value || getTodayString();
+      const type = document.getElementById('formTxType').value === 'income' ? 'income' : 'expense';
+      const category = String(document.getElementById('formSelectedCat').value || '').slice(0, 80);
+      const note = document.getElementById('formNote').value.trim().slice(0, 120);
+      const rawDate = document.getElementById('formDate').value;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getTodayString();
 
       if (editId) {
         const idx = transactions.findIndex(t => t.id === editId);
@@ -1828,9 +1829,10 @@
 
       container.innerHTML = filtered.map(t => {
         const isExp = t.type === 'expense';
+        const safeType = isExp ? 'expense' : 'income';
+        const safeId = String(t.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
         const sign = isExp ? '-' : '+';
-        const amountClass = isExp ? 'expense' : 'income';
-        const icon = getCategoryIcon(t.category, t.type);
+        const icon = getCategoryIcon(t.category, safeType);
 
         return `
           <div class="tx-item">
@@ -1838,14 +1840,14 @@
               <div class="tx-icon">${icon}</div>
               <div>
                 <div class="tx-title">${escapeHtml(t.note || t.category || (isExp ? 'Expense' : 'Income'))}</div>
-                <div class="tx-subtitle">${escapeHtml(t.category || '')} • ${t.date}</div>
+                <div class="tx-subtitle">${escapeHtml(t.category || '')} • ${escapeHtml(t.date || '')}</div>
               </div>
             </div>
             <div class="tx-right">
-              <div class="tx-amount ${amountClass}">${sign} ${formatRs(t.amount)}</div>
+              <div class="tx-amount ${safeType}">${sign} ${formatRs(t.amount)}</div>
               <div class="tx-actions">
-                <span class="tx-edit-btn" onclick="openAddTransaction('${t.type}', null, '${t.id}')">Edit</span>
-                <span class="tx-del-btn" onclick="deleteTx('${t.id}')">Delete</span>
+                <span class="tx-edit-btn" onclick="openAddTransaction('${safeType}', null, '${safeId}')">Edit</span>
+                <span class="tx-del-btn" onclick="deleteTx('${safeId}')">Delete</span>
               </div>
             </div>
           </div>
@@ -2061,8 +2063,32 @@
     }
 
     // ================= SETTINGS, BACKUP & RESTORE =================
+    function sanitizeTransaction(raw, fallbackIdx) {
+      if (!raw || typeof raw !== 'object') return null;
+      const amount = parseFloat(raw.amount);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) return null;
+      const cleanId = String(raw.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      const rawDate = String(raw.date || '');
+      const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getTodayString();
+      const ts = parseInt(raw.timestamp, 10);
+      return {
+        id: cleanId || ('tx_' + Date.now() + '_' + (fallbackIdx || 0)),
+        type: raw.type === 'income' ? 'income' : 'expense',
+        amount: amount,
+        category: String(raw.category || 'Other Expenses 🎈').slice(0, 80),
+        note: String(raw.note || '').trim().slice(0, 120),
+        date: cleanDate,
+        timestamp: Number.isFinite(ts) && ts > 0 ? ts : Date.now()
+      };
+    }
+
     function saveFixedSalary() {
-      const val = parseFloat(document.getElementById('settingsSalaryInput').value) || 0;
+      const rawVal = document.getElementById('settingsSalaryInput').value;
+      const val = rawVal === '' ? 0 : parseFloat(rawVal);
+      if (!Number.isFinite(val) || val < 0 || val > 1000000000) {
+        alert('Please enter a valid monthly budget (0 or positive).');
+        return;
+      }
       fixedSalary = val;
       localStorage.setItem('mm_fixed_salary', val.toString());
       showToast('Monthly budget saved!');
@@ -2099,11 +2125,19 @@
             alert('Invalid backup file format.');
             return;
           }
-          if (!confirm(`Restore ${data.transactions.length} transactions? This will replace your current data.`)) {
+          const cleaned = data.transactions
+            .map((item, idx) => sanitizeTransaction(item, idx))
+            .filter(Boolean);
+          if (cleaned.length === 0 && data.transactions.length > 0) {
+            alert('No valid transactions found in backup file.');
             return;
           }
-          transactions = data.transactions;
-          fixedSalary = parseFloat(data.fixedSalary || 0);
+          if (!confirm(`Restore ${cleaned.length} transactions? This will replace your current data.`)) {
+            return;
+          }
+          const parsedSalary = parseFloat(data.fixedSalary || 0);
+          transactions = cleaned;
+          fixedSalary = Number.isFinite(parsedSalary) && parsedSalary >= 0 && parsedSalary <= 1000000000 ? parsedSalary : 0;
           localStorage.setItem('mm_transactions', JSON.stringify(transactions));
           localStorage.setItem('mm_fixed_salary', fixedSalary.toString());
           document.getElementById('settingsSalaryInput').value = fixedSalary || '';
@@ -2118,6 +2152,12 @@
       reader.readAsText(file);
     }
 
+    function safeCsvCell(val) {
+      const s = String(val ?? '');
+      const neutralized = /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+      return '"' + neutralized.replace(/"/g, '""') + '"';
+    }
+
     function downloadBackup() {
       if (transactions.length === 0) {
         alert('No data to export.');
@@ -2125,7 +2165,7 @@
       }
       let csv = 'ID,Date,Type,Category,Note,Amount\n';
       transactions.forEach(t => {
-        csv += `"${t.id}","${t.date}","${t.type}","${t.category}","${(t.note || '').replace(/"/g, '""')}",${t.amount}\n`;
+        csv += `${safeCsvCell(t.id)},${safeCsvCell(t.date)},${safeCsvCell(t.type)},${safeCsvCell(t.category)},${safeCsvCell(t.note)},${Number(t.amount) || 0}\n`;
       });
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
@@ -2176,17 +2216,16 @@
           for (let i = 1; i < lines.length; i++) {
             const cols = parseCsvLine(lines[i]);
             if (cols.length < 6) continue;
-            const amount = parseFloat(cols[5]);
-            if (!amount || amount <= 0) continue;
-            imported.push({
-              id: cols[0] || ('tx_' + Date.now() + '_' + i),
-              date: cols[1] || getTodayString(),
-              type: cols[2] === 'income' ? 'income' : 'expense',
-              category: cols[3] || 'Other Expenses 🎈',
-              note: cols[4] || '',
-              amount: amount,
+            const clean = sanitizeTransaction({
+              id: cols[0],
+              date: cols[1],
+              type: cols[2],
+              category: cols[3],
+              note: cols[4],
+              amount: cols[5],
               timestamp: Date.now() - (lines.length - i)
-            });
+            }, i);
+            if (clean) imported.push(clean);
           }
           if (imported.length === 0) {
             alert('No valid transactions found in CSV.');
@@ -2343,7 +2382,7 @@
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          valueInputOption: 'USER_ENTERED',
+          valueInputOption: 'RAW',
           data: [
             { range: 'Transactions!A1', values: txRows },
             { range: 'Budget!A1', values: budgetRows }
@@ -2382,24 +2421,29 @@
           const txValues = (data.valueRanges[0] && data.valueRanges[0].values) || [];
           const budgetValues = (data.valueRanges[1] && data.valueRanges[1].values) || [];
 
-          if (!confirm(`Restore ${txValues.length} transactions from Google Sheet? This will replace your current data.`)) {
+          const restored = txValues
+            .filter(r => r.length >= 6)
+            .map((r, i) => sanitizeTransaction({
+              id: r[0],
+              date: r[1],
+              type: r[2],
+              category: r[3],
+              note: r[4],
+              amount: r[5],
+              timestamp: r[6]
+            }, i))
+            .filter(Boolean);
+
+          if (!confirm(`Restore ${restored.length} transactions from Google Sheet? This will replace your current data.`)) {
             return;
           }
 
-          transactions = txValues
-            .filter(r => r.length >= 6 && parseFloat(r[5]) > 0)
-            .map((r, i) => ({
-              id: r[0] || ('tx_' + Date.now() + '_' + i),
-              date: r[1] || getTodayString(),
-              type: r[2] === 'income' ? 'income' : 'expense',
-              category: r[3] || 'Other Expenses 🎈',
-              note: r[4] || '',
-              amount: parseFloat(r[5]),
-              timestamp: parseInt(r[6], 10) || Date.now()
-            }));
-
+          transactions = restored;
           const salaryRow = budgetValues.find(r => r[0] === 'fixedSalary');
-          if (salaryRow) fixedSalary = parseFloat(salaryRow[1]) || 0;
+          if (salaryRow) {
+            const parsed = parseFloat(salaryRow[1]);
+            fixedSalary = Number.isFinite(parsed) && parsed >= 0 && parsed <= 1000000000 ? parsed : 0;
+          }
 
           localStorage.setItem('mm_transactions', JSON.stringify(transactions));
           localStorage.setItem('mm_fixed_salary', fixedSalary.toString());
@@ -2416,8 +2460,9 @@
     }
 
     function openGoogleSheetInDrive() {
-      if (gsheetId) {
-        window.open(`https://docs.google.com/spreadsheets/d/${gsheetId}`, '_blank', 'noopener');
+      const cleanId = String(gsheetId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      if (cleanId) {
+        window.open(`https://docs.google.com/spreadsheets/d/${cleanId}`, '_blank', 'noopener,noreferrer');
       }
     }
 
