@@ -1,7 +1,7 @@
 {
-  "name": "CampusSpend — Daily Expense & Savings Analyzer",
-  "short_name": "CampusSpend",
-  "description": "Campus daily expense tracker, savings analyzer, and budget planner.",
+  "name": "Daily Expense & Savings Tracker",
+  "short_name": "Expense Tracker",
+  "description": "Daily expense tracker, savings analyzer, and budget planner.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

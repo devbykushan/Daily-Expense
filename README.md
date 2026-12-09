@@ -1,9 +1,9 @@
-# CampusSpend — Campus Daily Expense & Savings Analyzer PWA
+# Daily Expense & Savings Tracker PWA
 
-A lightweight, offline-first Progressive Web App (PWA) designed for university/campus students to track daily expenses, monitor monthly budgets, calculate a **Daily Safe Limit**, and analyze spending habits.
+A lightweight, offline-first Progressive Web App (PWA) to track daily expenses, monitor monthly budgets, calculate a **Daily Safe Limit**, and analyze spending habits.
 
 ## Features
-- **Campus-Focused Categories:** Canteen / Meals, Bus / Train, Boarding / Hostel, Printout / Copy, Data / Reload, Stationery, Medical, Leisure, and Other.
+- **Quick Categories:** Canteen / Meals, Bus / Train, Boarding / Hostel, Printout / Copy, Data / Reload, Stationery, Medical, Leisure, and Other.
 - **Dashboard & Daily Safe Limit:** Live remaining balance, savings percentage progress bar, today's spend, status summary (`Healthy` / `Low Savings` / `Warning`), and automatic **Daily Safe Limit** (`Rs. X/day`) based on remaining days in the month.
 - **Analytics Tab:**
   - Today's Income vs Expense vs Daily Net Savings

@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>CampusSpend — Daily Expense & Savings Analyzer</title>
+  <title>Daily Expense & Savings Tracker</title>
 
   <!-- PWA Manifest & Theme -->
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#007aff">
-  <meta name="description" content="Campus daily expense tracker, savings analyzer, and budget planner PWA.">
+  <meta name="description" content="Daily expense tracker, savings analyzer, and budget planner PWA.">
 
   <!-- iOS Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="CampusSpend">
+  <meta name="apple-mobile-web-app-title" content="Expense Tracker">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 
@@ -961,8 +961,8 @@
     <!-- Top Header -->
     <div class="header">
       <div class="header-left">
-        <span class="header-greeting">Campus Budget & Savings 🎓</span>
-        <span class="header-title">💰 CampusSpend</span>
+        <span class="header-greeting">Welcome! 👋</span>
+        <span class="header-title">💰 Expense Tracker</span>
       </div>
       <div class="header-actions">
         <button class="header-icon-btn" onclick="goToView('view-settings')" title="Settings & Backup">⚙️</button>
@@ -972,7 +972,7 @@
     <!-- PWA Install Banner (Shown when installable) -->
     <div id="installBanner" class="install-banner">
       <div class="install-banner-text">
-        <strong>📲 Install CampusSpend App</strong>
+        <strong>📲 Install Expense Tracker App</strong>
         Add to home screen for offline access & fast tracking
       </div>
       <div class="install-banner-actions">
@@ -1033,9 +1033,9 @@
       </div>
     </div>
 
-    <!-- Quick Campus Category Fast Actions -->
+    <!-- Quick Category Fast Actions -->
     <div class="section-title">
-      <span>Quick Campus Categories</span>
+      <span>Quick Categories</span>
       <span class="section-link" onclick="openAddTransaction('expense', 'Canteen / Meals 🍛')">+ Add</span>
     </div>
     <div class="quick-categories">
@@ -1197,7 +1197,7 @@
         </div>
 
         <div class="form-group" id="formCategoryGroup">
-          <label class="form-label">Select Campus Category</label>
+          <label class="form-label">Select Category</label>
           <div class="category-grid" id="catGrid">
             <div class="cat-select-btn selected" onclick="pickCat(this, 'Canteen / Meals 🍛')">
               <span class="cat-emoji">🍛</span>
@@ -1600,7 +1600,7 @@
           <div class="empty-state">
             <span style="font-size: 36px; display: block; margin-bottom: 8px;">📝</span>
             <b>No transactions yet</b><br>
-            Tap <b>"Add Expense"</b> below to record your campus spending!
+            Tap <b>"Add Expense"</b> below to record your daily spending!
           </div>
         `;
         return;
@@ -1845,7 +1845,7 @@
 
     function exportJsonBackup() {
       const payload = {
-        app: 'CampusSpend',
+        app: 'DailyExpenseSavingsTracker',
         version: 1,
         exportedAt: new Date().toISOString(),
         fixedSalary: fixedSalary,
@@ -1855,7 +1855,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `CampusSpend_Backup_${getTodayString()}.json`;
+      a.download = `ExpenseTracker_Backup_${getTodayString()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('JSON backup exported!');
@@ -1905,7 +1905,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `CampusSpend_CSV_${getTodayString()}.csv`;
+      a.download = `ExpenseTracker_CSV_${getTodayString()}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('CSV exported!');
